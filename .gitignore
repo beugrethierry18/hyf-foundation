@@ -6,6 +6,9 @@
 # Node modules (if you add npm later)
 node_modules/
 
+#knex migration
+Intro-to-Backend/assigment-week1/products.sqlite3
+
 # IDE
 .vscode/
 .idea/

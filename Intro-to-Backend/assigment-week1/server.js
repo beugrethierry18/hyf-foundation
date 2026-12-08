@@ -1,34 +1,24 @@
 import express from "express";
+import db from "./db.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.use(express.json());
 
-let products = [
-  { id: 1, name: "orange", price: 35 },
-  { id: 2, name: "banana", price: 20 },
-  { id: 3, name: "mango", price: 45 },
-];
-
-let users = [
-  { id: 1, name: "Alice" },
-  { id: 2, name: "Bob" },
-  { id: 3, name: "Charlie" },
-  { id: 4, name: "Morten" },
-];
-
 // GET routes
-app.get("/user-count", (req, res) => {
-  res.json({ count: users.length });
+app.get("/user-count", async (req, res) => {
+  const userCount = await db("users").count({ count: "id" }).first();
+  res.json({ count: userCount.count });
 });
 
 // Get routes from id
-app.get("/products/:id", function (req, res) {
+app.get("/products/:id", async function (req, res) {
   const id = Number(req.params.id);
-  const product = products.find(function (item) {
-    return item.id === id;
-  });
+  if (!Number.isInteger(id)) {
+    return res.status(404).json({ error: "Product not found" });
+  }
+  const product = await db("products").where("id", id).first();
 
   if (!product) {
     return res.status(404).json({ error: "Product not found" });
@@ -60,13 +50,13 @@ app.get("/", (req, res) => {
           background: white;
           padding: 32px;
           border-radius: 10px;
-          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+          box-shadow: 0 4px 12px rgba(143, 66, 15, 0.64);
           text-align: center;
         }
         .count {
           font-size: 48px;
           font-weight: bold;
-          color: #2563eb;
+          color: #893e0c;
           margin: 16px 0;
         }
       </style>
@@ -96,39 +86,81 @@ app.get("/", (req, res) => {
   `);
 });
 
-app.get("/products", (req, res) => {
+//GET routes
+app.get("/products", async (req, res) => {
+  const products = await db("products").select("*");
   res.json(products);
 });
+
 // POST routes
-app.post("/products", (req, res) => {
+app.post("/products", async (req, res) => {
   const name = req.body.name;
   const price = req.body.price;
 
-  if (!name || price === undefined) {
-    return res.status(400).json({ error: "Name and price are required" });
+  if (
+    typeof name !== "string" ||
+    name.trim() === "" ||
+    !Number.isInteger(price)
+  ) {
+    return res
+      .status(400)
+      .json({ error: "Name must be non-empty and price must be integer" });
   }
-  const nextId = products.length > 0 ? products[products.length - 1].id + 1 : 1;
-  const newProduct = {
-    id: nextId,
+
+  const insertedIds = await db("products").insert({
     name: name,
     price: price,
-  };
-  products.push(newProduct);
-  res.status(201).json(newProduct);
+  });
+
+  const createdProduct = await db("products")
+    .where("id", insertedIds[0])
+    .first();
+
+  res.status(201).json(createdProduct);
+});
+
+//PUT routes
+app.put("/products/:id", async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) {
+    return res.status(404).json({ error: "Product not found" });
+  }
+
+  const name = req.body.name;
+  const price = req.body.price;
+
+  if (
+    typeof name !== "string" ||
+    name.trim() === "" ||
+    !Number.isInteger(price)
+  ) {
+    return res
+      .status(400)
+      .json({ error: "Name must be non-empty and price must be integer" });
+  }
+
+  const updatedCount = await db("products")
+    .where({ id })
+    .update({ name: name.trim(), price });
+
+  if (updatedCount === 0) {
+    return res.status(404).json({ error: "Product not found" });
+  }
+
+  const updatedProduct = await db("products").where({ id }).first();
+  return res.status(200).json(updatedProduct);
 });
 
 // DELETE routes
-app.delete("/products/:id", (req, res) => {
+app.delete("/products/:id", async (req, res) => {
   const id = Number(req.params.id);
-  const exists = products.some((item) => {
-    return item.id === id;
-  });
-  if (!exists) {
+  if (!Number.isInteger(id)) {
     return res.status(404).json({ error: "Product not found" });
   }
-  products = products.filter((item) => {
-    return item.id !== id;
-  });
+  const deletedCount = await db("products").where({ id }).del();
+  if (!deletedCount) {
+    return res.status(404).json({ error: "Product not found" });
+  }
   res.status(204).send();
 });
 
