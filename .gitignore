@@ -7,7 +7,7 @@
 node_modules/
 
 #knex migration
-Intro-to-Backend/assigment-week1/products.sqlite3
+Intro-to-Backend/assigment-week1/dev.sqlite3
 
 # IDE
 .vscode/
